@@ -1,0 +1,2 @@
+{"schema_version":1,"domain":"example.org","url":"api.example.org","evidence":[{"source":"certspotter","observed_at":"2026-11-09T09:25:53.677543475Z","record_type":"certificate"}]}
+{"schema_version":1,"domain":"example.org","url":"*.logs.example.org","evidence":[{"source":"crt.sh","observed_at":"2026-11-09T10:00:00Z","record_type":"certificate","wildcard":true}]}

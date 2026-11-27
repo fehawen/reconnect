@@ -1,0 +1,6 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": { "noEmit": true },
+    "references": [{ "path": "./server" }, { "path": "./shared" }],
+    "include": ["server/tests", "vitest.config.ts"]
+}

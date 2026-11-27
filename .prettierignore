@@ -1,0 +1,10 @@
+/README
+node_modules/
+dist/
+data/
+*.sqlite*
+*.db*
+*.tsbuildinfo
+test-results/
+playwright-report/
+*.log

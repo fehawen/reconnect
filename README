@@ -1,0 +1,174 @@
+reconnect
+---------
+
+reconnect is a local inventory browser for reconnoisseur v1 JSONL data [1].
+It imports subdominer discovery, urleech URLs, probator snapshots, and merged or
+identity-only exports.  The Go tools run independently.  reconnect performs no
+scans, DNS lookups, remote evidence retrieval, or telemetry.  It connects to its
+own loopback server.  A user can explicitly open a credential-free URL from the
+inventory.
+
+[1] https://github.com/fehawen/reconnoisseur/
+
+
+Setup
+
+    Requires Node.js 24 or later with node:sqlite available, and Yarn 4.19.0.
+
+    If Corepack is available, run the following command from the project
+    directory to verify the Yarn version.
+
+        corepack yarn --version
+
+    Install dependencies.
+
+        yarn install --immutable
+
+    The development UI is at http://127.0.0.1:5173.  Vite proxies /api to
+    http://127.0.0.1:4317.
+
+        yarn dev
+
+    Production serves the UI and API at http://127.0.0.1:4317.  Press Ctrl+C in
+    the server terminal to stop it.  Run yarn start again to restart.
+
+        yarn build
+        yarn start
+
+    reconnect uses the SQLite engine included in Node.js via node:sqlite.
+    Existing reconnect v1 database files can be opened directly.  The Vite build
+    uses Rollup's WebAssembly package for portability.
+
+
+Import and inspect
+
+    1. Select Import JSONL, pick one file, and select Import.
+    2. Start with fixtures/subdominer.jsonl, then import fixtures/urleech.jsonl
+       and fixtures/probator.jsonl.  Alternatively, use fixtures/mixed.jsonl for
+       all six lines in one import.  They create one target, four inventory
+       entries and six source observations.
+    3. Choose a target and inspect any row to see merged data, discovery
+       evidence, related host details and paginated source observations.
+
+    Each line uses schema_version: 1, domain and url.  subdominer uses bare
+    hostnames or a leading *. plus an evidence array.  urleech uses absolute
+    HTTP(S) URLs plus evidence.  probator uses hostname or wildcard identities
+    plus a probator object.  Legacy records that supply only hostname as the
+    identity produce a legacy format error.  The import report includes
+    line-level errors and per-target counts.  A bad line does not prevent valid
+    lines from being stored.  A database error rolls the batch back.
+
+    Connectable hostnames, wildcard certificates and endpoint URLs are distinct
+    inventory kinds.  The app groups entries by registrable root, including
+    private suffixes.  Their declared scopes remain part of their identities and
+    always appear in exports.  A target grouping does not grant authorization
+    for the whole domain.  Input must use ASCII DNS names, including punycode
+    where needed, within the declared scope.  IP literals and names without a
+    registrable root are rejected.  The app preserves URL fragments, path and
+    percent-escape spelling, query order, duplicates and explicit empty
+    delimiters.
+
+
+Observations and probes
+
+    Every accepted physical line produces an original observation. Re-importing
+    a file adds a batch and observations.  Entry identity and the structural
+    evidence union remain stable when records repeat.  Evidence timestamps,
+    including nanoseconds, survive exactly.  Unknown object fields merge
+    recursively.  Conflicts keep the first projected value and are recorded
+    against the later observation.  JSON object duplicates use the last
+    occurrence within a source line, following JSON.parse.  The original line
+    remains available.  Unsafe integer values and the property names __proto__,
+    constructor, and prototype are rejected.
+
+    Created is the first import, updated is the last change to the merged
+    projection, and last seen is the most recent accepted import.  A later
+    import with a probe replaces the entire snapshot.  Import order determines
+    the current snapshot, so an older capture imported later can become current.
+    A URL can display the snapshot of a matching concrete hostname in the same
+    declared scope.  This appears as Host probe, with its own import time.  URL
+    evidence statuses and host probe statuses are separate.  Current upstream
+    snapshots supply no redirect count.
+
+
+Filter and export
+
+    Filters combine with AND across categories and OR within a multi-select
+    category.  Inventory and probe text filters use SQLite's ASCII
+    case-insensitive literal substring search.  Decoded parameter names and
+    values are case-sensitive.  Name and value match the same occurrence.  URL
+    form decoding treats + as a space and keeps repeats and empty values.
+    Query-like text after the fragment delimiter does not produce parameters.
+
+    Export applies the active filters and sort to the entire match set.  All
+    fields produces canonical v1 records without application metadata or
+    inherited host probes.  Use the hostname and wildcard kinds when preparing
+    input for probator.  Selected fields includes exactly the chosen data and
+    preserves nested arrays and objects.  A partial export may omit fields
+    required for re-import.  Field discovery traverses the entire match set and
+    may take longer than an ordinary listing.  The browser builds a download
+    Blob up to 128 MiB.  For larger exports, use the streamed API or narrow the
+    filters.
+
+    Local API clients can GET /api/session and pass its csrf value as the
+    x-reconnect-csrf header on POST requests.  The token changes on server
+    restart.  GET inventory filters use repeated query keys, for example
+    ?kind=hostname&kind=wildcard.  POST fields and export filters use string
+    arrays, for example {"filters":{"kind":["hostname","wildcard"]}}.  Export
+    supports expectedRevision from the corresponding fields or list response to
+    reject stale requests.
+
+
+Storage and trust boundary
+
+    Paths default to data/reconnect.sqlite and data/reconnect.json under
+    reconnect/.  Set RECONNECT_DB, RECONNECT_CONFIG or RECONNECT_PORT before
+    starting the server to override the paths or port.  Relative paths resolve
+    against the workspace.  RECONNECT_DB takes precedence and disables staging
+    from the UI.  An absent default database or an absent explicit RECONNECT_DB
+    is initialized on startup.  Existing files must already be valid reconnect
+    databases.  The prototype's database format is incompatible.  Re-import the
+    source JSONL to move its inventory into reconnect.
+
+    In Settings, enter the absolute path of an existing reconnect database and
+    select Validate and stage.  A staged database activates on restart after
+    revalidation.  Cancel the switch from Settings if needed.  A missing or
+    invalid pending database leaves the last valid selection active and shows
+    an error.  Symbolic links are resolved to their real paths.  To make a
+    backup, stop the server cleanly and copy the SQLite file after confirming
+    the WAL is checkpointed.  If sidecars remain, keep the database and its WAL
+    together or use SQLite's backup facility to obtain a consistent snapshot.
+    Stage the restored file to switch to it.  The application never hot-swaps
+    the active connection.
+
+    Uploads default to 50 MiB.  Set RECONNECT_UPLOAD_LIMIT to a smaller positive
+    byte limit.  Lines are limited to 4 MiB and JSON depth to 64. The server
+    stages one upload at a time in a private temporary file, then runs a
+    serialized transaction with a two-minute deadline.  The UI shows a busy
+    state during import.  The synchronous database phase can delay other
+    requests and cannot observe a socket disconnect until it yields.  The import
+    history shows whether a disconnected submission committed.  The transaction
+    checks its deadline between lines and before commit.  Combined full-text
+    searches and exhaustive field discovery may scan a target.  An export holds
+    a single stream slot until completion or cancellation.
+
+    The server binds to loopback, validates Host and Origin, requires a local
+    request token for POST and sets a restrictive production content security
+    policy.  This is a single-user local application.  Other programs running
+    locally can access its API or files.  Keep the database and source files
+    private and avoid exposing the server through network forwarding.
+
+
+Verification
+
+        yarn typecheck
+        yarn lint
+        yarn format:check
+        yarn test
+        yarn build
+        yarn benchmark
+
+    The benchmark generates 100,000 entries across four synthetic uploads,
+    checks query and field counts and writes a streamed JSONL export to a
+    temporary file.  It reports timing, bytes, query plans and peak process
+    RSS.
