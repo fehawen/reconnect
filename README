@@ -1,14 +1,15 @@
 reconnect
 ---------
 
-reconnect is a local inventory browser for reconnoisseur v1 JSONL data [1].
-It imports subdominer discovery, urleech URLs, probator snapshots, and merged or
-identity-only exports.  The Go tools run independently.  reconnect performs no
-scans, DNS lookups, remote evidence retrieval, or telemetry.  It connects to its
-own loopback server.  A user can explicitly open a credential-free URL from the
-inventory.
+Local inventory browser for schema-version-1 JSONL from reconnoisseur and
+mitmore [1][2].
 
-[1] https://github.com/fehawen/reconnoisseur/
+reconnect performs no scans, DNS lookups, remote evidence retrieval, or
+telemetry.  It connects to its own loopback server.  A user can explicitly open
+a credential-free URL from the inventory.
+
+[1] https://github.com/fehawen/reconnoisseur
+[2] https://github.com/fehawen/mitmore
 
 
 Setup
