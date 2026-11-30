@@ -369,8 +369,8 @@ summary {
     margin: 0;
 }
 dialog {
-    width: min(680px, calc(100vw - 2rem));
-    max-height: calc(100vh - 2rem);
+    width: calc(100vw - 4rem);
+    max-height: calc(100vh - 4rem);
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
@@ -385,10 +385,13 @@ dialog form,
 dialog section,
 dialog .actions,
 dialog > label {
-    margin-bottom: 0.75rem;
+    margin-bottom: 1rem;
+}
+dialog .main-actions {
+    margin-top: 1rem;
 }
 dialog label {
-    margin-bottom: 0.5rem;
+    margin-bottom: 1rem;
 }
 .dialog-header {
     justify-content: space-between;
@@ -424,7 +427,7 @@ label.checkbox {
 }
 
 .export-redaction fieldset {
-    margin-block: 0.6rem;
+    margin-block: 1rem;
 }
 .redaction-rule {
     display: flex;

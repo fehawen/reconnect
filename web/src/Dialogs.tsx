@@ -450,7 +450,7 @@ export function ExportDialog({
             {summary?.total === 0 && <p>No entries match the current filters.</p>}
             {mode === 'selected' && fieldError && <p role="alert">{fieldError}</p>}
             {error && <p role="alert">{error}</p>}
-            <div className="actions">
+            <div className="main-actions">
                 <button
                     className="primary"
                     disabled={
