@@ -217,23 +217,43 @@ const summary = `
   CASE WHEN probe.id IS NULL THEN 'none' WHEN probe.id = e.id THEN 'direct' ELSE 'inherited' END AS probeSource,
   json_extract(probe.merged_data_json, '$.probator') AS probeJson,
   (SELECT imported_at FROM observations WHERE id = probe.probe_observation_id) AS probeImportedAt,
+  (
+    SELECT json_group_array(json_object(
+      'provider', provider, 'tool', tool, 'methods', json(methods)
+    ) ORDER BY provider, tool)
+    FROM (
+      SELECT
+        evidence.value ->> '$.source' AS provider,
+        CASE WHEN evidence.value ->> '$.source' = 'mitmproxy' THEN NULL
+          ELSE observation.producer END AS tool,
+        json_group_array(DISTINCT evidence.value ->> '$.method' ORDER BY evidence.value ->> '$.method')
+          FILTER (WHERE json_type(evidence.value, '$.method') = 'text'
+            AND trim(evidence.value ->> '$.method') != '') AS methods
+      FROM observations AS observation
+      LEFT JOIN json_each(observation.raw, '$.evidence') AS evidence
+      WHERE observation.entry_id = e.id
+      GROUP BY provider, tool
+    )
+  ) AS sourcesJson,
   (SELECT json_group_array(provider ORDER BY provider) FROM entry_sources WHERE entry_id = e.id) AS providersJson,
   (SELECT json_group_array(DISTINCT producer) FROM observations WHERE entry_id = e.id) AS producersJson,
   (SELECT json_group_array(json_array(name, value) ORDER BY ordinal) FROM entry_query_params WHERE entry_id = e.id) AS parametersJson
 `
 
-type SummaryRow = Omit<Entry, 'probe' | 'providers' | 'producers' | 'parameters'> & {
+type SummaryRow = Omit<Entry, 'probe' | 'providers' | 'producers' | 'parameters' | 'sources'> & {
     probeJson: string | null
+    sourcesJson: string
     providersJson: string
     producersJson: string
     parametersJson: string
 }
 
 function decode(row: SummaryRow): Entry {
-    const { probeJson, providersJson, producersJson, parametersJson, ...entry } = row
+    const { probeJson, sourcesJson, providersJson, producersJson, parametersJson, ...entry } = row
     return {
         ...entry,
         probe: probeJson === null ? null : JSON.parse(probeJson),
+        sources: JSON.parse(sourcesJson),
         providers: JSON.parse(providersJson),
         producers: JSON.parse(producersJson),
         parameters: JSON.parse(parametersJson)

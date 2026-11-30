@@ -174,7 +174,8 @@ function checkEvidence(value: unknown) {
             reference: string,
             wildcard: boolean,
             status_code: integer,
-            content_type: string
+            content_type: string,
+            method: string
         })
     }
 }

@@ -212,6 +212,35 @@ main {
     background: var(--subtle);
     padding: 0.2rem 0.5rem;
 }
+.source-list li + li {
+    margin-top: 0.5rem;
+}
+.source-methods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.2rem;
+}
+.source-methods [data-method='GET'] {
+    background: #dbeafe;
+    color: #1e3a8a;
+}
+.source-methods [data-method='POST'] {
+    background: #dcfce7;
+    color: #14532d;
+}
+.source-methods [data-method='PUT'] {
+    background: #fef9c3;
+    color: #713f12;
+}
+.source-methods [data-method='PATCH'] {
+    background: #ffedd5;
+    color: #7c2d12;
+}
+.source-methods [data-method='DELETE'] {
+    background: #fee2e2;
+    color: #7f1d1d;
+}
 .results-bar,
 .pagination {
     justify-content: space-between;

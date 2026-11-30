@@ -44,6 +44,28 @@ function Parameters({ pairs }: { pairs: [string, string][] }) {
     )
 }
 
+function Sources({ sources }: { sources: Entry['sources'] }) {
+    return (
+        <ul className="compact-list source-list">
+            {sources.map(({ provider, tool, methods }) => (
+                <li key={JSON.stringify([provider, tool])}>
+                    {provider && <div>{provider}</div>}
+                    {tool && <small>{tool}</small>}
+                    {methods.length > 0 && (
+                        <div className="source-methods">
+                            {methods.map((method) => (
+                                <code className="chip" data-method={method} key={method}>
+                                    {method}
+                                </code>
+                            ))}
+                        </div>
+                    )}
+                </li>
+            ))}
+        </ul>
+    )
+}
+
 function Probe({ entry, protocol }: { entry: Entry; protocol: 'dns' | 'http' | 'https' }) {
     const snapshot = entry.probe?.[protocol]
     if (!isObject(snapshot)) return <span className="muted">—</span>
@@ -395,8 +417,7 @@ export function Inventory({ entries }: { entries: Entry[] }) {
                                         <Probe entry={entry} protocol="https" />
                                     </td>
                                     <td>
-                                        {entry.providers.join(', ') || '—'}
-                                        <small>{entry.producers.join(', ')}</small>
+                                        <Sources sources={entry.sources} />
                                     </td>
                                     <td>
                                         <Time value={entry.updatedAt} />

@@ -247,6 +247,45 @@ describe('SQLite and HTTP integration', () => {
         }
     )
 
+    it('groups recorded methods by source and tool and preserves evidence in JSONL', async () => {
+        const url = 'https://api.example.org/capture'
+        const observed_at = '2026-01-01T00:00:00Z'
+        const postEvidence = { source: 'mitmproxy', observed_at, method: 'POST' }
+        const patchEvidence = { ...postEvidence, method: 'PATCH' }
+        const waybackEvidence = { source: 'wayback', observed_at }
+        const records = [[postEvidence, waybackEvidence], [patchEvidence], [postEvidence]].map(
+            (evidence) => JSON.stringify({ ...identity, url, evidence })
+        )
+        const imported = await upload(Buffer.from(records.join('\n')))
+        expect(imported.statusCode, imported.body).toBe(200)
+        expect(imported.json().accepted).toBe(3)
+
+        const list = await get('/api/targets/1/entries')
+        expect(list.statusCode, list.body).toBe(200)
+        const { id, sources } = list.json().items[0]
+        expect(sources).toEqual([
+            { provider: 'mitmproxy', tool: null, methods: ['PATCH', 'POST'] },
+            { provider: 'wayback', tool: 'urleech', methods: [] }
+        ])
+        const history = await get(`/api/entries/${id}/observations`)
+        const observations: { id: number }[] = history.json().items
+        const rawRecords = await Promise.all(
+            observations.map(async (observation) => {
+                const response = await get(`/api/entries/${id}/observations/${observation.id}`)
+                return response.json().raw
+            })
+        )
+        expect(rawRecords).toEqual([...records].reverse())
+
+        const exported = await post('/api/targets/1/export', {})
+        expect(exported.statusCode, exported.body).toBe(200)
+        expect(parseRecord(exported.body).record.evidence).toEqual([
+            postEvidence,
+            waybackEvidence,
+            patchEvidence
+        ])
+    })
+
     it('shares filters across listing, field discovery and export and rejects stale revisions', async () => {
         expect((await upload(fixture('mixed'))).statusCode).toBe(200)
         const filters = {

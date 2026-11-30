@@ -7,6 +7,12 @@ export type Kind = 'hostname' | 'wildcard' | 'url'
 export type Producer = 'subdominer' | 'urleech' | 'probator' | 'merged' | 'unknown'
 export type Segment = { key: string } | { each: true }
 
+export interface EntrySource {
+    provider: string | null
+    tool: Producer | null
+    methods: string[]
+}
+
 export interface Entry {
     id: number
     kind: Kind
@@ -16,6 +22,7 @@ export interface Entry {
     createdAt: string
     updatedAt: string
     lastSeenAt: string
+    sources: EntrySource[]
     providers: string[]
     producers: Producer[]
     parameters: [string, string][]

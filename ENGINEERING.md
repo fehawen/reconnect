@@ -299,6 +299,7 @@ exports or filtered inventory, with producer `unknown`.
 | `wildcard`                  | boolean, optional        | provider marked wildcard evidence                      |
 | `status_code`               | integer, optional        | historical/provider status, not a live probator result |
 | `content_type`              | string, optional         | historical/provider content type                       |
+| `method`                    | string, optional         | HTTP request method recorded by the source             |
 
 Accept an empty evidence array. If evidence is present, validate array shape,
 object elements, nonempty `source`, valid `observed_at` and types of known
@@ -884,7 +885,8 @@ Required columns and behavior:
   Do not mark a URL endpoint as live solely because its host responded.
 - **Sources:** discovery providers and producer tool information separately
   identifiable, compact counts and full list in detail. Do not call provider
-  names tools.
+  names tools. Show method chips only for distinct recorded methods per source
+  and tool. Evidence with source `mitmproxy` displays its source name only.
 - **Timestamps:** created and updated time accessible in the table; default sort
   highlights newly added/changed records. Last seen in detail or optional
   column. Display timezone explicitly, use locale-friendly time plus exact UTC
