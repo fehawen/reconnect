@@ -211,6 +211,7 @@ main {
     border-radius: 1rem;
     background: var(--subtle);
     padding: 0.2rem 0.5rem;
+    font-weight: 600;
 }
 .source-list li + li {
     margin-top: 0.5rem;

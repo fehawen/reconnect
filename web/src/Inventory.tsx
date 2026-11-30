@@ -430,7 +430,7 @@ export function Inventory({ entries }: { entries: Entry[] }) {
                                             aria-expanded={open}
                                             onClick={() => setExpanded(open ? null : entry.id)}
                                         >
-                                            {open ? 'Hide' : 'Inspect'}
+                                            {open ? 'Hide' : 'Show'}
                                         </button>
                                     </td>
                                 </tr>
