@@ -7,12 +7,14 @@ export function Modal({
     title,
     close,
     children,
-    busy = false
+    busy = false,
+    className
 }: {
     title: string
     close: () => void
     children: ReactNode
     busy?: boolean
+    className?: string
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     useEffect(() => {
@@ -27,6 +29,7 @@ export function Modal({
     return (
         <dialog
             ref={dialog}
+            className={className}
             aria-label={title}
             onCancel={(event) => {
                 event.preventDefault()

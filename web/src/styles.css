@@ -369,8 +369,8 @@ summary {
     margin: 0;
 }
 dialog {
-    width: calc(100vw - 4rem);
-    max-height: calc(100vh - 4rem);
+    width: min(90rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
@@ -399,6 +399,20 @@ dialog label {
 }
 .dialog-header h2 {
     margin: 0;
+}
+.entry-dialog {
+    width: min(90rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+}
+.entry-dialog > .dialog-header {
+    position: sticky;
+    top: -1.1rem;
+    z-index: 1;
+    padding-block: 0.6rem;
+    background: var(--surface);
+}
+.entry-dialog-identity {
+    margin-top: 0;
 }
 .field-list {
     border: 1px solid var(--border);

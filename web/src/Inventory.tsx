@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isObject } from '@reconnect/shared'
 import type { Entry, Json, JsonObject, Page } from '@reconnect/shared'
 import { errorMessage, get } from './api'
 import type { Observation } from './api'
-import { Copy, JsonTree, Time } from './widgets'
+import { Copy, JsonTree, Modal, Time } from './widgets'
 
 function externalLink(entry: Entry) {
     if (entry.kind !== 'url') return null
@@ -354,7 +354,7 @@ function EntryDetail({ id, linked = false }: { id: number; linked?: boolean }) {
 }
 
 export function Inventory({ entries }: { entries: Entry[] }) {
-    const [expanded, setExpanded] = useState<number | null>(null)
+    const [selected, setSelected] = useState<Entry | null>(null)
     return (
         <div className="table-scroll">
             <table>
@@ -379,69 +379,68 @@ export function Inventory({ entries }: { entries: Entry[] }) {
                 <tbody>
                     {entries.map((entry) => {
                         const href = externalLink(entry)
-                        const open = expanded === entry.id
                         return (
-                            <Fragment key={entry.id}>
-                                <tr>
-                                    <th scope="row">
-                                        {href ? (
-                                            <a
-                                                href={href}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                            >
-                                                {entry.value}
-                                            </a>
-                                        ) : (
-                                            <span>{entry.value}</span>
-                                        )}
-                                        <small>
-                                            {entry.kind} · {entry.scope}
-                                        </small>
-                                        <Copy value={entry.value} />
-                                    </th>
-                                    <td>
-                                        <Parameters pairs={entry.parameters} />
-                                    </td>
-                                    <td>
-                                        <Probe entry={entry} protocol="dns" />
-                                    </td>
-                                    <td>
-                                        <Probe entry={entry} protocol="http" />
-                                    </td>
-                                    <td>
-                                        <Probe entry={entry} protocol="https" />
-                                    </td>
-                                    <td>
-                                        <Sources sources={entry.sources} />
-                                    </td>
-                                    <td>
-                                        <Time value={entry.updatedAt} />
-                                        <small>
-                                            Created <Time value={entry.createdAt} />
-                                        </small>
-                                    </td>
-                                    <td>
-                                        <button
-                                            aria-expanded={open}
-                                            onClick={() => setExpanded(open ? null : entry.id)}
-                                        >
-                                            {open ? 'Hide' : 'Show'}
-                                        </button>
-                                    </td>
-                                </tr>
-                                {open && (
-                                    <tr>
-                                        <td colSpan={8}>
-                                            <EntryDetail key={entry.id} id={entry.id} />
-                                        </td>
-                                    </tr>
-                                )}
-                            </Fragment>
+                            <tr key={entry.id}>
+                                <th scope="row">
+                                    {href ? (
+                                        <a href={href} target="_blank" rel="noopener noreferrer">
+                                            {entry.value}
+                                        </a>
+                                    ) : (
+                                        <span>{entry.value}</span>
+                                    )}
+                                    <small>
+                                        {entry.kind} · {entry.scope}
+                                    </small>
+                                    <Copy value={entry.value} />
+                                </th>
+                                <td>
+                                    <Parameters pairs={entry.parameters} />
+                                </td>
+                                <td>
+                                    <Probe entry={entry} protocol="dns" />
+                                </td>
+                                <td>
+                                    <Probe entry={entry} protocol="http" />
+                                </td>
+                                <td>
+                                    <Probe entry={entry} protocol="https" />
+                                </td>
+                                <td>
+                                    <Sources sources={entry.sources} />
+                                </td>
+                                <td>
+                                    <Time value={entry.updatedAt} />
+                                    <small>
+                                        Created <Time value={entry.createdAt} />
+                                    </small>
+                                </td>
+                                <td>
+                                    <button
+                                        type="button"
+                                        aria-haspopup="dialog"
+                                        onClick={() => setSelected(entry)}
+                                    >
+                                        Show
+                                    </button>
+                                </td>
+                            </tr>
                         )
                     })}
                 </tbody>
             </table>
+            {selected && (
+                <Modal
+                    title="Entry details"
+                    close={() => setSelected(null)}
+                    className="entry-dialog"
+                >
+                    <p className="entry-dialog-identity">
+                        <code>{selected.value}</code>
+                    </p>
+                    <EntryDetail id={selected.id} />
+                </Modal>
+            )}
         </div>
     )
 }

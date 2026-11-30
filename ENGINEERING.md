@@ -68,7 +68,7 @@ sufficient to implement the documented v1 contract without the Go repository.
   observation; relate urleech URLs to concrete hostnames without treating them
   as the same entity.
 - Display a dense, readable table with URL/hostname, query parameters, provider
-  information, DNS/HTTP/HTTPS results, timestamps and expandable details.
+  information, DNS/HTTP/HTTPS results, timestamps and a details dialog.
 - Support combined server-side filters, stable sorting, pagination, and a total
   result count.
 - Discover exportable fields dynamically across the entire matching result set;
@@ -914,12 +914,13 @@ introduce table virtualization until measured need.
 
 ### 12.3 Details and evidence
 
-On demand, fetch the entry detail and paginated observations. Show identity and
-declared scope; first seen/updated/last import; direct or inherited probe and
-snapshot import time; merged JSON; discovery evidence; conflict history;
-original observations with batch/line/import time. Provide a copy-JSON action
-for merged record and individual original records. Show unknown fields through a
-generic JSON tree, not a hardcoded whitelist.
+Open the entry details dialog from the table row and fetch the entry detail and
+paginated observations on demand. Show identity and declared scope; first
+seen/updated/last import; direct or inherited probe and snapshot import time;
+merged JSON; discovery evidence; conflict history; original observations with
+batch/line/import time. Provide a copy-JSON action for merged record and
+individual original records. Show unknown fields through a generic JSON tree,
+not a hardcoded whitelist.
 
 Collapse large evidence arrays and source observations initially. Expand nested
 objects and arrays independently with key names, type-aware rendering, array
