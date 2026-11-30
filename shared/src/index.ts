@@ -59,4 +59,17 @@ export function isObject(value: unknown): value is JsonObject {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export function isHeaderPairs(value: unknown): value is [string, string][] {
+    return (
+        Array.isArray(value) &&
+        value.every(
+            (pair) =>
+                Array.isArray(pair) &&
+                pair.length === 2 &&
+                typeof pair[0] === 'string' &&
+                typeof pair[1] === 'string'
+        )
+    )
+}
+
 export * from './filters.js'

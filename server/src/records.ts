@@ -1,6 +1,6 @@
 import { isIP } from 'node:net'
 import { getDomain } from 'tldts'
-import { isObject } from '@reconnect/shared'
+import { isHeaderPairs, isObject } from '@reconnect/shared'
 import type { Json, JsonObject, Kind } from '@reconnect/shared'
 
 export class InvalidRecord extends Error {
@@ -175,7 +175,9 @@ function checkEvidence(value: unknown) {
             wildcard: boolean,
             status_code: integer,
             content_type: string,
-            method: string
+            method: string,
+            request_headers: isHeaderPairs,
+            response_headers: isHeaderPairs
         })
     }
 }

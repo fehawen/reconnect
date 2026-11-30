@@ -248,10 +248,24 @@ describe('SQLite and HTTP integration', () => {
         }
     )
 
-    it('groups recorded methods by evidence source and preserves evidence in JSONL', async () => {
+    it('groups methods by source and preserves ordered evidence headers', async () => {
         const url = 'https://api.example.org/capture'
         const observed_at = '2026-01-01T00:00:00Z'
-        const postEvidence = { source: 'mitmproxy', observed_at, method: 'POST' }
+        const postEvidence = {
+            source: 'mitmproxy',
+            observed_at,
+            method: 'POST',
+            request_headers: [
+                ['X-Test', 'first'],
+                ['X-Empty', ''],
+                ['X-Test', 'first'],
+                ['x-test', 'second']
+            ],
+            response_headers: [
+                ['Set-Cookie', 'test=one'],
+                ['Set-Cookie', 'test=two']
+            ]
+        }
         const patchEvidence = { ...postEvidence, method: 'PATCH' }
         const waybackEvidence = { source: 'wayback', observed_at }
         const records = [[postEvidence, waybackEvidence], [patchEvidence], [postEvidence]].map(
@@ -268,6 +282,10 @@ describe('SQLite and HTTP integration', () => {
             { provider: 'mitmproxy', methods: ['PATCH', 'POST'] },
             { provider: 'wayback', methods: [] }
         ])
+        const evidence = [postEvidence, waybackEvidence, patchEvidence]
+        const detail = await get(`/api/entries/${id}`)
+        expect(detail.json().merged.evidence).toEqual(evidence)
+
         const history = await get(`/api/entries/${id}/observations`)
         const observations: { id: number }[] = history.json().items
         const rawRecords = await Promise.all(
@@ -280,11 +298,7 @@ describe('SQLite and HTTP integration', () => {
 
         const exported = await post('/api/targets/1/export', {})
         expect(exported.statusCode, exported.body).toBe(200)
-        expect(parseRecord(exported.body).record.evidence).toEqual([
-            postEvidence,
-            waybackEvidence,
-            patchEvidence
-        ])
+        expect(parseRecord(exported.body).record.evidence).toEqual(evidence)
     })
 
     it('shares filters across listing, field discovery and export and rejects stale revisions', async () => {

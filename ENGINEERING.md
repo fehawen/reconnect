@@ -300,6 +300,11 @@ exports or filtered inventory.
 | `status_code`               | integer, optional        | historical/provider status, not a live probator result |
 | `content_type`              | string, optional         | historical/provider content type                       |
 | `method`                    | string, optional         | HTTP request method recorded by the source             |
+| `request_headers`           | string[][], optional     | recorded request headers in original order             |
+| `response_headers`          | string[][], optional     | recorded response headers in original order            |
+
+Each header pair is `[name, value]`. Preserve pair order, duplicates and exact
+strings. Display the pairs in order when inspecting evidence.
 
 Accept an empty evidence array. If evidence is present, validate array shape,
 object elements, nonempty `source`, valid `observed_at` and types of known

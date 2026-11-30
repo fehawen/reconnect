@@ -348,6 +348,14 @@ summary {
     padding-left: 0.65rem;
     border-left: 1px solid var(--border);
 }
+.header-pairs {
+    margin: 0;
+    padding-inline-start: 2rem;
+    overflow-wrap: anywhere;
+}
+.header-pairs code {
+    white-space: pre-wrap;
+}
 .json-leaf {
     padding-block: 0.15rem;
     overflow-wrap: anywhere;

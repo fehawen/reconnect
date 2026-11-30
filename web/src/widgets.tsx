@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { isObject } from '@reconnect/shared'
+import { isHeaderPairs, isObject } from '@reconnect/shared'
 import type { Json } from '@reconnect/shared'
 
 export function Modal({
@@ -75,6 +75,11 @@ export function Time({ value }: { value: string }) {
     )
 }
 
+const headerLabels = new Map([
+    ['request_headers', 'Request headers'],
+    ['response_headers', 'Response headers']
+])
+
 export function JsonTree({ value, label = 'JSON' }: { value: Json; label?: string }) {
     const [open, setOpen] = useState(false)
     const [limit, setLimit] = useState(50)
@@ -85,20 +90,32 @@ export function JsonTree({ value, label = 'JSON' }: { value: Json; label?: strin
             </div>
         )
     }
+    const headerLabel = headerLabels.get(label)
+    const headerPairs = headerLabel && isHeaderPairs(value) ? value : null
     const size = Array.isArray(value) ? value.length : Object.keys(value).length
     return (
         <details onToggle={(event) => setOpen(event.currentTarget.open)}>
             <summary>
-                {label}{' '}
+                {headerPairs ? headerLabel : label}{' '}
                 <span className="muted">{Array.isArray(value) ? `[${size}]` : `{${size}}`}</span>
             </summary>
             {open && (
                 <div className="json-children">
-                    {Object.entries(value)
-                        .slice(0, limit)
-                        .map(([key, item]) => (
-                            <JsonTree key={key} label={key} value={item} />
-                        ))}
+                    {headerPairs ? (
+                        <ol className="header-pairs">
+                            {headerPairs.slice(0, limit).map(([name, value], index) => (
+                                <li key={index}>
+                                    <code>
+                                        {JSON.stringify(name)}: {JSON.stringify(value)}
+                                    </code>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        Object.entries(value)
+                            .slice(0, limit)
+                            .map(([key, item]) => <JsonTree key={key} label={key} value={item} />)
+                    )}
                     {size > limit && (
                         <button onClick={() => setLimit(limit + 50)}>Show more</button>
                     )}
