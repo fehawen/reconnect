@@ -6,6 +6,12 @@ export interface JsonObject {
 export type Kind = 'hostname' | 'wildcard' | 'url'
 export type Segment = { key: string } | { each: true }
 
+export const redactionGroups = ['requestHeaders', 'responseHeaders', 'queryParameters'] as const
+export type RedactionGroup = (typeof redactionGroups)[number]
+export type RedactionAction = 'redact' | 'remove'
+export type RedactionRule = { name: string; action: RedactionAction }
+export type ExportRedaction = Partial<Record<RedactionGroup, RedactionRule[]>>
+
 export interface EntrySource {
     provider: string
     methods: string[]

@@ -9,6 +9,7 @@ import type { JsonObject } from '@reconnect/shared'
 import { createStorage } from './config.js'
 import type { Options } from './config.js'
 import { inTransaction, isDatabaseBusy, prepareRows, schemaVersion } from './database/connection.js'
+import { parseRedaction } from './redaction.js'
 import { discoverFields, parsePaths, projectFields } from './fields.js'
 import { ingest } from './ingestion.js'
 import { Problem } from './problems.js'
@@ -339,18 +340,18 @@ export function createApp(options: Options, assets?: string) {
     app.post<{ Params: { id: string } }>('/api/targets/:id/fields', async (request) => {
         const id = positiveInt(request.params.id)
         target(id)
-        const { filters = {}, sort, direction, paths } = object(request.body)
+        const { filters = {}, sort, direction, paths, redaction } = object(request.body)
         const query = inventoryQuery(id, parseFilters(filters), parseSort(sort, direction))
         const selected = paths === undefined ? undefined : parsePaths(paths)
+        const redact = parseRedaction(redaction)
         return inTransaction(db, () => {
             const result = discoverFields(matchedRecords(db, query))
+            const sample = result.sample && redact ? redact(result.sample) : result.sample
             return {
                 ...result,
+                sample,
                 revision: revision(db),
-                preview:
-                    selected && result.sample
-                        ? projectFields(result.sample, selected)
-                        : result.sample
+                preview: selected && sample ? projectFields(sample, selected) : sample
             }
         })
     })
@@ -365,7 +366,8 @@ export function createApp(options: Options, assets?: string) {
             direction,
             mode = 'all',
             paths,
-            expectedRevision
+            expectedRevision,
+            redaction
         } = object(request.body)
         if (mode !== 'all' && mode !== 'selected')
             throw new Problem(400, 'INVALID_EXPORT', 'Invalid export mode.')
@@ -386,12 +388,16 @@ export function createApp(options: Options, assets?: string) {
         }
         const query = inventoryQuery(id, parseFilters(filters), parseSort(sort, direction))
         const selected = mode === 'selected' ? parsePaths(paths) : undefined
+        const redact = parseRedaction(redaction)
         function* download() {
             for (const row of matchedRecords(db, query)) {
-                const json = selected
-                    ? JSON.stringify(projectFields(JSON.parse(row.record), selected))
-                    : row.record
-                yield json + '\n'
+                if (!selected && !redact) {
+                    yield row.record + '\n'
+                    continue
+                }
+                const original: JsonObject = JSON.parse(row.record)
+                const record = redact ? redact(original) : original
+                yield JSON.stringify(selected ? projectFields(record, selected) : record) + '\n'
             }
         }
         exporting = true

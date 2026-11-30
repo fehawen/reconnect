@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DatabaseConfig, Filters, Page, Segment, Sort, Target } from '@reconnect/shared'
+import type {
+    ExportRedaction as RedactionRules,
+    DatabaseConfig,
+    Filters,
+    Page,
+    Segment,
+    Sort,
+    Target
+} from '@reconnect/shared'
 import { entryParams, errorMessage, get, post, postResponse } from './api'
 import type { FieldResult, ImportReport } from './api'
 import { JsonTree, Modal, Time } from './widgets'
+import { ExportRedaction } from './ExportRedaction'
 
 export type Theme = 'system' | 'light' | 'dark'
 
@@ -197,7 +206,13 @@ export function ExportDialog({
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [refresh, setRefresh] = useState(0)
-    const [preview, setPreview] = useState<FieldResult['preview']>()
+    const [redaction, setRedaction] = useState<RedactionRules>({})
+    const [preview, setPreview] = useState<{ key: string; value: FieldResult['preview'] }>()
+    const hasRedaction = Object.values(redaction).some((rules) => rules.length > 0)
+    const missingHeaderName = [
+        ...(redaction.requestHeaders ?? []),
+        ...(redaction.responseHeaders ?? [])
+    ].some(({ name }) => name === '')
     const download = useRef<AbortController>(null)
     const path = `/targets/${target.id}`
     useEffect(() => {
@@ -238,26 +253,29 @@ export function ExportDialog({
         .filter(({ path }) => selected.has(JSON.stringify(path)))
         .map(({ path }) => path)
 
-    async function previewSelected() {
-        if (!fields || !selectedPaths.length) return
+    const previewKey = JSON.stringify([mode, mode === 'selected' ? selectedPaths : [], redaction])
+
+    async function previewRecord() {
+        if (!fields || missingHeaderName || (mode === 'selected' && !selectedPaths.length)) return
         setError('')
         try {
             const result = await post<FieldResult>(`${path}/fields`, {
                 filters,
                 sort: sort.key,
                 direction: sort.direction,
-                paths: selectedPaths
+                paths: mode === 'selected' ? selectedPaths : undefined,
+                redaction
             })
             if (result.revision !== fields.revision)
                 throw new Error('Inventory changed. Refresh the field list.')
-            setPreview(result.preview)
+            setPreview({ key: previewKey, value: result.preview })
         } catch (error) {
             setError(errorMessage(error))
         }
     }
 
     async function save() {
-        if (!snapshot) return
+        if (!snapshot || missingHeaderName) return
         const abort = new AbortController()
         download.current = abort
         setBusy(true)
@@ -271,7 +289,8 @@ export function ExportDialog({
                     direction: sort.direction,
                     mode,
                     paths: selectedPaths,
-                    expectedRevision: snapshot.revision
+                    expectedRevision: snapshot.revision,
+                    redaction
                 },
                 abort.signal
             )
@@ -331,6 +350,8 @@ export function ExportDialog({
                     <option value="selected">Selected fields</option>
                 </select>
             </label>
+            <ExportRedaction rules={redaction} change={setRedaction} busy={busy} />
+            {missingHeaderName && <p>Enter a name for each header rule.</p>}
             {mode === 'selected' && (
                 <>
                     <p className="muted">
@@ -366,8 +387,8 @@ export function ExportDialog({
                             Clear selection
                         </button>
                         <button
-                            disabled={busy || !selectedPaths.length}
-                            onClick={() => void previewSelected()}
+                            disabled={busy || missingHeaderName || !selectedPaths.length}
+                            onClick={() => void previewRecord()}
                         >
                             Preview selected record
                         </button>
@@ -408,11 +429,23 @@ export function ExportDialog({
                     )}
                 </>
             )}
-            {mode === 'all' && fields?.sample && (
-                <JsonTree label="Sample record" value={fields.sample} />
-            )}
-            {mode === 'selected' && preview && (
-                <JsonTree label="Projected sample" value={preview} />
+            {mode === 'all' &&
+                fields?.sample &&
+                (hasRedaction ? (
+                    <button
+                        disabled={busy || missingHeaderName}
+                        onClick={() => void previewRecord()}
+                    >
+                        Preview redacted record
+                    </button>
+                ) : (
+                    <JsonTree label="Sample record" value={fields.sample} />
+                ))}
+            {preview?.key === previewKey && preview.value && (
+                <JsonTree
+                    label={mode === 'selected' ? 'Projected sample' : 'Redacted sample'}
+                    value={preview.value}
+                />
             )}
             {summary?.total === 0 && <p>No entries match the current filters.</p>}
             {mode === 'selected' && fieldError && <p role="alert">{fieldError}</p>}
@@ -421,7 +454,10 @@ export function ExportDialog({
                 <button
                     className="primary"
                     disabled={
-                        busy || !snapshot?.total || (mode === 'selected' && !selectedPaths.length)
+                        busy ||
+                        missingHeaderName ||
+                        !snapshot?.total ||
+                        (mode === 'selected' && !selectedPaths.length)
                     }
                     onClick={() => void save()}
                 >

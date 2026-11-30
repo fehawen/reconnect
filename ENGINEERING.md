@@ -784,6 +784,19 @@ may be offered separately in a later release, not silently appended now.
 Historical originals are accessible in details; a separate full history export
 is not required for v0.1.
 
+Optional export redaction accepts separate rule lists in
+`redaction.requestHeaders`, `redaction.responseHeaders` and
+`redaction.queryParameters`. Each rule contains a `name` and an `action` of
+`redact` or `remove`. Header names are matched case-insensitively within
+evidence. Query names are decoded as URL search parameters and matched
+case-sensitively in the record URL, HTTP(S) evidence references and HTTP(S)
+probe final URLs. Redaction replaces every matching value with `[REDACTED]`.
+Removal drops every matching pair and omits the query delimiter when no
+parameters remain. Unchanged pairs stay in their original order. Apply rules
+before selected-field projection, using the same rules in the preview and
+download. Stored observations, filters and counts are independent of these
+export rules.
+
 Use POST for complex selected paths and filters, stream NDJSON with a UTF-8
 newline after every record and content type `application/x-ndjson`. Set safe
 `Content-Disposition` using target root and date, not raw uploaded filename.

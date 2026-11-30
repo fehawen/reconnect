@@ -301,6 +301,94 @@ describe('SQLite and HTTP integration', () => {
         expect(parseRecord(exported.body).record.evidence).toEqual(evidence)
     })
 
+    it('redacts or removes repeated headers and query parameters only in exported records', async () => {
+        const original = {
+            ...identity,
+            url: 'https://api.example.org/?drop=1&access%5Ftoken=secret&keep=one%20two&access_token=other&drop=2#fragment?drop=3',
+            evidence: [
+                {
+                    source: 'mitmproxy',
+                    observed_at: '2026-01-01T00:00:00Z',
+                    reference: 'https://api.example.org/?drop=only#anchor',
+                    request_headers: [
+                        ['Authorization', 'Bearer secret'],
+                        ['authorization', 'Bearer other'],
+                        ['Cookie', 'hidden'],
+                        ['Cookie', 'also hidden'],
+                        ['X-Test', 'keep']
+                    ],
+                    response_headers: [
+                        ['Set-Cookie', 'secret=one'],
+                        ['SET-COOKIE', 'secret=two'],
+                        ['X-Remove', 'hidden'],
+                        ['Authorization', 'response value']
+                    ]
+                }
+            ]
+        }
+        const redaction = {
+            requestHeaders: [
+                { name: 'AUTHORIZATION', action: 'redact' },
+                { name: 'cookie', action: 'remove' }
+            ],
+            responseHeaders: [
+                { name: 'set-cookie', action: 'redact' },
+                { name: 'x-remove', action: 'remove' }
+            ],
+            queryParameters: [
+                { name: 'drop', action: 'remove' },
+                { name: 'access_token', action: 'redact' }
+            ]
+        }
+        expect((await upload(Buffer.from(JSON.stringify(original)))).json().accepted).toBe(1)
+
+        const expected = {
+            ...original,
+            url: 'https://api.example.org/?access%5Ftoken=[REDACTED]&keep=one%20two&access_token=[REDACTED]#fragment?drop=3',
+            evidence: [
+                {
+                    ...original.evidence[0],
+                    reference: 'https://api.example.org/#anchor',
+                    request_headers: [
+                        ['Authorization', '[REDACTED]'],
+                        ['authorization', '[REDACTED]'],
+                        ['X-Test', 'keep']
+                    ],
+                    response_headers: [
+                        ['Set-Cookie', '[REDACTED]'],
+                        ['SET-COOKIE', '[REDACTED]'],
+                        ['Authorization', 'response value']
+                    ]
+                }
+            ]
+        }
+        const full = await post('/api/targets/1/export', { redaction })
+        expect(full.statusCode, full.body).toBe(200)
+        expect(parseRecord(full.body).record).toEqual(expected)
+
+        const paths = [
+            [{ key: 'url' }],
+            [{ key: 'evidence' }, { each: true }, { key: 'request_headers' }]
+        ]
+        const selected = await post('/api/targets/1/export', { mode: 'selected', paths, redaction })
+        expect(selected.statusCode, selected.body).toBe(200)
+        expect(JSON.parse(selected.body)).toEqual({
+            url: expected.url,
+            evidence: [{ request_headers: expected.evidence[0]?.request_headers }]
+        })
+        const fields = await post('/api/targets/1/fields', { paths, redaction })
+        expect(fields.statusCode, fields.body).toBe(200)
+        expect(fields.json().sample).toEqual(expected)
+        expect(fields.json().preview).toEqual(JSON.parse(selected.body))
+
+        const untouched = await post('/api/targets/1/export', {})
+        expect(JSON.parse(untouched.body)).toEqual(original)
+        const invalid = await post('/api/targets/1/export', {
+            redaction: { requestHeaders: [{ name: 'Authorization', action: 'unknown' }] }
+        })
+        expect(invalid.statusCode, invalid.body).toBe(400)
+    })
+
     it('shares filters across listing, field discovery and export and rejects stale revisions', async () => {
         expect((await upload(fixture('mixed'))).statusCode).toBe(200)
         const filters = {
