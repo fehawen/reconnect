@@ -245,9 +245,6 @@ export function createApp(options: Options, assets?: string) {
             provider: values(
                 'SELECT DISTINCT provider AS value FROM entry_sources JOIN entries ON entries.id = entry_id WHERE target_id = ? ORDER BY value'
             ),
-            producer: values(
-                'SELECT DISTINCT producer AS value FROM observations JOIN entries ON entries.id = entry_id WHERE target_id = ? ORDER BY value'
-            ),
             httpStatus: statuses('http'),
             httpsStatus: statuses('https'),
             redirectCountAvailable: false
@@ -277,7 +274,7 @@ export function createApp(options: Options, assets?: string) {
         const items = db
             .prepare(
                 `
-      SELECT id, batch_id AS batchId, line_number AS line, producer, imported_at AS importedAt,
+      SELECT id, batch_id AS batchId, line_number AS line, imported_at AS importedAt,
         fingerprint, json_array_length(conflicts) AS conflictCount
       FROM observations WHERE entry_id = ? ORDER BY id DESC LIMIT ? OFFSET ?
     `
@@ -292,7 +289,7 @@ export function createApp(options: Options, assets?: string) {
             const result = prepareRows<{ conflicts: string }>(
                 db,
                 `
-      SELECT id, batch_id AS batchId, line_number AS line, producer, imported_at AS importedAt, raw, fingerprint, conflicts
+      SELECT id, batch_id AS batchId, line_number AS line, imported_at AS importedAt, raw, fingerprint, conflicts
       FROM observations WHERE entry_id = ? AND id = ?
     `
             ).get(positiveInt(id), positiveInt(observationId))

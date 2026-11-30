@@ -37,8 +37,10 @@ Setup
         yarn start
 
     reconnect uses the SQLite engine included in Node.js via node:sqlite.
-    Existing reconnect v1 database files can be opened directly.  The Vite build
-    uses Rollup's WebAssembly package for portability.
+    Existing reconnect v1 databases upgrade automatically to database schema v2
+    when opened.  The upgrade removes inferred tool labels and preserves raw
+    observations.  The import and export format remains JSONL v1.  The Vite
+    build uses Rollup's WebAssembly package for portability.
 
 
 Import and inspect

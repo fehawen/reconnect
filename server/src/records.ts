@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 import { getDomain } from 'tldts'
 import { isObject } from '@reconnect/shared'
-import type { Json, JsonObject, Kind, Producer } from '@reconnect/shared'
+import type { Json, JsonObject, Kind } from '@reconnect/shared'
 
 export class InvalidRecord extends Error {
     constructor(
@@ -242,17 +242,12 @@ export function parseRecord(raw: string) {
     }
     const hasEvidence = Object.hasOwn(record, 'evidence')
     const hasProbe = Object.hasOwn(record, 'probator')
-    let producer: Producer = 'unknown'
-    if (hasEvidence) {
-        checkEvidence(record.evidence)
-        producer = normalized.kind === 'url' ? 'urleech' : 'subdominer'
-    }
+    if (hasEvidence) checkEvidence(record.evidence)
     if (hasProbe) {
         if (normalized.kind === 'url') {
             throw new InvalidRecord('probator', 'Probe snapshots require a hostname or wildcard.')
         }
         checkProbe(record.probator)
-        producer = hasEvidence ? 'merged' : 'probator'
     }
-    return { ...normalized, root, scope, record, originalValue: record.url, producer }
+    return { ...normalized, root, scope, record, originalValue: record.url }
 }

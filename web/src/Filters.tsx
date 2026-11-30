@@ -10,7 +10,6 @@ const labels: Record<FilterKey, string> = {
     scope: 'Declared scope',
     hostname: 'Concrete hostname',
     wildcardBase: 'Wildcard base',
-    producer: 'Producer',
     provider: 'Evidence provider',
     scheme: 'URL scheme',
     hasParameters: 'Has query parameters',
@@ -79,11 +78,7 @@ export function Filters({
             choices = [...new Set([...choices, '1xx', '2xx', '3xx', '4xx', '5xx', 'unknown'])]
         }
         const label = labels[key]
-        if (
-            choices.length ||
-            selection ||
-            (category && ['scope', 'provider', 'producer'].includes(key))
-        ) {
+        if (choices.length || selection || (category && ['scope', 'provider'].includes(key))) {
             const multiple = category && expanded
             return (
                 <label key={key}>

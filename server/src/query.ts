@@ -126,12 +126,6 @@ export function inventoryQuery(targetId: number, filters: Filters, sort: Sort) {
         ')'
     )
     equalAny(
-        filters.producer,
-        'o.producer',
-        'EXISTS (SELECT 1 FROM observations o WHERE o.entry_id = e.id AND ',
-        ')'
-    )
-    equalAny(
         filters.evidenceStatus,
         "CAST(json_extract(ev.value, '$.status_code') AS TEXT)",
         "EXISTS (SELECT 1 FROM json_each(e.merged_data_json, '$.evidence') ev WHERE ",
@@ -219,43 +213,36 @@ const summary = `
   (SELECT imported_at FROM observations WHERE id = probe.probe_observation_id) AS probeImportedAt,
   (
     SELECT json_group_array(json_object(
-      'provider', provider, 'tool', tool, 'methods', json(methods)
-    ) ORDER BY provider, tool)
+      'provider', provider, 'methods', json(methods)
+    ) ORDER BY provider)
     FROM (
       SELECT
         evidence.value ->> '$.source' AS provider,
-        CASE WHEN evidence.value ->> '$.source' = 'mitmproxy' THEN NULL
-          ELSE observation.producer END AS tool,
         json_group_array(DISTINCT evidence.value ->> '$.method' ORDER BY evidence.value ->> '$.method')
           FILTER (WHERE json_type(evidence.value, '$.method') = 'text'
             AND trim(evidence.value ->> '$.method') != '') AS methods
-      FROM observations AS observation
-      LEFT JOIN json_each(observation.raw, '$.evidence') AS evidence
-      WHERE observation.entry_id = e.id
-      GROUP BY provider, tool
+      FROM json_each(e.merged_data_json, '$.evidence') AS evidence
+      GROUP BY provider
     )
   ) AS sourcesJson,
   (SELECT json_group_array(provider ORDER BY provider) FROM entry_sources WHERE entry_id = e.id) AS providersJson,
-  (SELECT json_group_array(DISTINCT producer) FROM observations WHERE entry_id = e.id) AS producersJson,
   (SELECT json_group_array(json_array(name, value) ORDER BY ordinal) FROM entry_query_params WHERE entry_id = e.id) AS parametersJson
 `
 
-type SummaryRow = Omit<Entry, 'probe' | 'providers' | 'producers' | 'parameters' | 'sources'> & {
+type SummaryRow = Omit<Entry, 'probe' | 'providers' | 'parameters' | 'sources'> & {
     probeJson: string | null
     sourcesJson: string
     providersJson: string
-    producersJson: string
     parametersJson: string
 }
 
 function decode(row: SummaryRow): Entry {
-    const { probeJson, sourcesJson, providersJson, producersJson, parametersJson, ...entry } = row
+    const { probeJson, sourcesJson, providersJson, parametersJson, ...entry } = row
     return {
         ...entry,
         probe: probeJson === null ? null : JSON.parse(probeJson),
         sources: JSON.parse(sourcesJson),
         providers: JSON.parse(providersJson),
-        producers: JSON.parse(producersJson),
         parameters: JSON.parse(parametersJson)
     }
 }

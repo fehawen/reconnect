@@ -12,15 +12,21 @@ import { dirname } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 
-export const schemaVersion = 1
+export const schemaVersion = 2
 export const applicationId = 0x5245434e
-const migration = readFileSync(new URL('./migrations/001.sql', import.meta.url), 'utf8')
+const initialSchema = readFileSync(new URL('./migrations/001.sql', import.meta.url), 'utf8')
+const removeProducer = readFileSync(new URL('./migrations/002.sql', import.meta.url), 'utf8')
 
-const expectedSchema = (() => {
+const expectedSchemas = (() => {
     const db = new DatabaseSync(':memory:')
     try {
-        db.exec(migration)
-        return getSchema(db)
+        db.exec(initialSchema)
+        const v1 = getSchema(db)
+        db.exec(removeProducer)
+        return new Map([
+            [1, v1],
+            [schemaVersion, getSchema(db)]
+        ])
     } finally {
         db.close()
     }
@@ -40,23 +46,31 @@ export function validateDatabase(path: string): string {
     const realPath = realpathSync(path)
     const db = new DatabaseSync(realPath, { readOnly: true, timeout: 5000 })
     try {
-        if (
-            db.prepare('PRAGMA application_id').get()?.application_id !== applicationId ||
-            db.prepare('PRAGMA user_version').get()?.user_version !== schemaVersion ||
-            db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok' ||
-            getSchema(db) !== expectedSchema ||
-            !db
-                .prepare(
-                    "SELECT 1 FROM application_metadata WHERE singleton = 1 AND application = 'reconnect' AND schema_version = 1"
+        inTransaction(db, () => {
+            const version = databaseVersion(db)
+            if (
+                db.prepare('PRAGMA application_id').get()?.application_id !== applicationId ||
+                db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok' ||
+                getSchema(db) !== expectedSchemas.get(version) ||
+                !db
+                    .prepare(
+                        "SELECT 1 FROM application_metadata WHERE singleton = 1 AND application = 'reconnect' AND schema_version = ?"
+                    )
+                    .get(version)
+            ) {
+                throw new Error(
+                    'Expected an intact reconnect database with a supported schema version.'
                 )
-                .get()
-        ) {
-            throw new Error('Expected an intact reconnect v1 database.')
-        }
+            }
+        })
     } finally {
         db.close()
     }
     return realPath
+}
+
+function databaseVersion(db: DatabaseSync): number {
+    return Number(db.prepare('PRAGMA user_version').get()?.user_version)
 }
 
 export function exists(path: string): boolean {
@@ -91,13 +105,22 @@ export function openDatabase(
         if (created) {
             const connection = db
             inTransaction(connection, () => {
-                connection.exec(migration)
+                connection.exec(initialSchema)
                 connection.exec(`PRAGMA application_id = ${applicationId}`)
-                connection.exec(`PRAGMA user_version = ${schemaVersion}`)
                 connection
                     .prepare("INSERT INTO application_metadata VALUES (1, 'reconnect', ?, ?)")
-                    .run(schemaVersion, now())
+                    .run(1, now())
+                connection.exec(removeProducer)
             })
+        } else if (databaseVersion(db) === 1) {
+            const connection = db
+            inTransaction(
+                connection,
+                () => {
+                    if (databaseVersion(connection) === 1) connection.exec(removeProducer)
+                },
+                'IMMEDIATE'
+            )
         }
         db.exec('PRAGMA journal_mode = WAL')
         return { db, path: realpathSync(path) }
@@ -117,8 +140,12 @@ export function prepareRows<Row>(db: DatabaseSync, sql: string) {
     }
 }
 
-export function inTransaction<Result>(db: DatabaseSync, operation: () => Result): Result {
-    db.exec('BEGIN')
+export function inTransaction<Result>(
+    db: DatabaseSync,
+    operation: () => Result,
+    mode: 'DEFERRED' | 'IMMEDIATE' = 'DEFERRED'
+): Result {
+    db.exec(`BEGIN ${mode}`)
     try {
         const result = operation()
         db.exec('COMMIT')

@@ -283,7 +283,7 @@ and `probator`. Accept that shape and retain both. Reject an absolute URL with a
 `probator` payload in the current contract: probator reports per-host
 root-request observations, not endpoint probes. An identity-only record
 containing the three common fields is allowed for re-import of selected-field
-exports or filtered inventory, with producer `unknown`.
+exports or filtered inventory.
 
 ### 5.2 Evidence fields (source spelling is authoritative)
 
@@ -492,11 +492,11 @@ implementation provided invariants are retained:
 
 | Table                  | Required fields and purpose                                                                                                                                                                                                               |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `application_metadata` | singleton identity `reconnect`, DB schema version (initial 1), creation time; distinct from source `schema_version`                                                                                                                       |
+| `application_metadata` | singleton identity `reconnect`, DB schema version (current 2), creation time; distinct from source `schema_version`                                                                                                                       |
 | `targets`              | integer ID, unique `root_domain`, `created_at`, `updated_at`, `last_seen_at`                                                                                                                                                              |
 | `entries`              | ID, target FK, `scope_domain`, `kind`, `normalized_value`, `hostname`, `original_value` (first), `created_at`, `updated_at`, `last_seen_at`, `merged_data_json`, nullable current probe payload/observation reference, `has_query_params` |
 | `ingestion_batches`    | ID, sanitized original basename, bytes, SHA-256, import time, nonblank line count, accepted/new/enriched/unchanged/rejected counts, limited structured errors                                                                             |
-| `observations`         | ID, entry FK, batch FK, physical line number, producer classification, import time, exact UTF-8 JSON line text, content fingerprint, optional conflict metadata; unique `(batch_id, line_number)`                                         |
+| `observations`         | ID, entry FK, batch FK, physical line number, import time, exact UTF-8 JSON line text, content fingerprint, optional conflict metadata; unique `(batch_id, line_number)`                                                                  |
 | `entry_sources`        | entry FK, provider identifier, unique pair; derived from unioned evidence; index provider-to-entry                                                                                                                                        |
 | `entry_query_params`   | entry FK, ordinal, decoded name, decoded value; unique `(entry_id, ordinal)`                                                                                                                                                              |
 
@@ -558,23 +558,20 @@ be read synchronously in bounded chunks in a worker or equivalent synchronous
 transaction implementation.
 
 For each nonblank line: parse safely; validate common schema and known payload;
-classify kind/producer; normalize and verify scope; resolve/create target; find
-logical entry; append observation; compute new projection; update entry and
-derived indexes; update counters. Batch status reports accepted, inserted,
-enriched, unchanged and rejected counts, and per-line error
-codes/paths/messages. `accepted = inserted + enriched + unchanged`;
-`processed = accepted + rejected`; these count input lines, not unique entries.
-Include per-target summary counts so mixed files can be understood. An
-all-invalid file records a completed rejected batch but creates no targets; a
-failed transaction records no successful batch. Re-importing a file creates a
-new batch/observations by design, not new inventory identities.
+classify kind; normalize and verify scope; resolve/create target; find logical
+entry; append observation; compute new projection; update entry and derived
+indexes; update counters. Batch status reports accepted, inserted, enriched,
+unchanged and rejected counts, and per-line error codes/paths/messages.
+`accepted = inserted + enriched + unchanged`; `processed = accepted + rejected`;
+these count input lines, not unique entries. Include per-target summary counts
+so mixed files can be understood. An all-invalid file records a completed
+rejected batch but creates no targets; a failed transaction records no
+successful batch. Re-importing a file creates a new batch/observations by
+design, not new inventory identities.
 
-Producer classification is deterministic from record kind/payload:
-bare/wildcard + evidence -> subdominer; absolute URL + evidence -> urleech;
-hostname/wildcard + probator -> probator; both payloads -> merged; identity-only
--> unknown. Filename is display metadata, not a classifier. Provider names come
-from `evidence[].source` independently. Never use speculative aliases (`status`,
-`statusCode`, `http` at top level) to infer v1 fields.
+Provider names come from `evidence[].source`. Filename is display metadata.
+Never use speculative aliases (`status`, `statusCode`, `http` at top level) to
+infer v1 fields.
 
 ### 8.2 Projection and conflict policy
 
@@ -641,8 +638,7 @@ throughout.
 | Kind                               | hostname, wildcard, URL                                                                                                          |
 | Scope                              | one or more exact declared domains within target                                                                                 |
 | Hostname                           | exact concrete host (URL/hostname); wildcard base separately labeled                                                             |
-| Producer                           | records with accepted observations from selected tool(s); merged imports explicitly identified                                   |
-| Evidence source                    | exact provider identifier from evidence; independent of producer                                                                 |
+| Evidence source                    | exact provider identifier from evidence                                                                                          |
 | URL scheme                         | HTTP or HTTPS for URL entries only; not probe protocol                                                                           |
 | Has parameters                     | yes/no/any, based on actual parsed query pairs                                                                                   |
 | Parameter name                     | exact decoded name, case-sensitive                                                                                               |
@@ -809,7 +805,7 @@ stack traces, local secrets or raw input contents in error responses.
 | POST `/api/import`                                 | single multipart file, validated import and batch report                               |
 | GET `/api/imports`                                 | paginated import history, optional target association                                  |
 | GET `/api/imports/:id`                             | batch summary and limited line errors                                                  |
-| GET `/api/targets/:id/filter-options`              | available scopes, providers, producers, statuses and redirect availability             |
+| GET `/api/targets/:id/filter-options`              | available scopes, providers, statuses and redirect availability                        |
 | GET `/api/targets/:id/entries`                     | validated filters, sort, page, pageSize, summaries, total, revision                    |
 | GET `/api/entries/:id`                             | merged JSON, metadata, conflict summary, effective probe provenance and host link      |
 | GET `/api/entries/:id/observations`                | paginated observation metadata (no giant raw payload by default)                       |
@@ -883,10 +879,8 @@ Required columns and behavior:
   count when available, otherwise em dash with explanation. State and status are
   separate. Inherited values display a clear `Host probe` label and provenance.
   Do not mark a URL endpoint as live solely because its host responded.
-- **Sources:** discovery providers and producer tool information separately
-  identifiable, compact counts and full list in detail. Do not call provider
-  names tools. Show method chips only for distinct recorded methods per source
-  and tool. Evidence with source `mitmproxy` displays its source name only.
+- **Sources** displays each source exactly as recorded in `evidence[].source`.
+  Show method chips for distinct recorded methods per source.
 - **Timestamps:** created and updated time accessible in the table; default sort
   highlights newly added/changed records. Last seen in detail or optional
   column. Display timezone explicitly, use locale-friendly time plus exact UTC
@@ -905,9 +899,9 @@ introduce table virtualization until measured need.
 On demand, fetch the entry detail and paginated observations. Show identity and
 declared scope; first seen/updated/last import; direct or inherited probe and
 snapshot import time; merged JSON; discovery evidence; conflict history;
-original observations with batch/line/producer/import time. Provide a copy-JSON
-action for merged record and individual original records. Show unknown fields
-through a generic JSON tree, not a hardcoded whitelist.
+original observations with batch/line/import time. Provide a copy-JSON action
+for merged record and individual original records. Show unknown fields through a
+generic JSON tree, not a hardcoded whitelist.
 
 Collapse large evidence arrays and source observations initially. Expand nested
 objects and arrays independently with key names, type-aware rendering, array
@@ -1297,8 +1291,8 @@ version may differ; verify before adding new format support.
 1. Replace absolute-URL-only parsing with three typed identities. Preserve
    fragments and wildcard markers. Preserve declared scope within PSL group and
    align identity with upstream domain+URL.
-2. Use actual model-derived classification and field names, separating producer
-   from provider; no guessed `status` or `statusCode` aliases.
+2. Use actual model-derived classification and field names. Evidence supplies
+   provider names and exact status field names.
 3. Keep every accepted line as an immutable observation, including duplicate
    identities within one batch; use latest complete probe snapshot rather than
    first-wins recursive probe merge. Add last-seen time distinct from data

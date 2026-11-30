@@ -1,4 +1,4 @@
-import type { Filters, JsonObject, Producer, Segment, Sort } from '@reconnect/shared'
+import type { Filters, JsonObject, Segment, Sort } from '@reconnect/shared'
 
 interface Counters {
     processed: number
@@ -21,7 +21,6 @@ export interface Observation {
     id: number
     batchId: number
     line: number
-    producer: Producer
     importedAt: string
     conflictCount: number
 }

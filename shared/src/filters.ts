@@ -3,7 +3,6 @@ export const categories = {
     scope: [],
     hostname: [],
     wildcardBase: [],
-    producer: ['subdominer', 'urleech', 'probator', 'merged', 'unknown'],
     provider: [],
     scheme: ['http', 'https'],
     dnsState: ['success', 'error', 'skipped', 'unobserved'],

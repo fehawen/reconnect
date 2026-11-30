@@ -45,12 +45,13 @@ function Parameters({ pairs }: { pairs: [string, string][] }) {
 }
 
 function Sources({ sources }: { sources: Entry['sources'] }) {
+    if (!sources.length) return <span className="muted">—</span>
+
     return (
         <ul className="compact-list source-list">
-            {sources.map(({ provider, tool, methods }) => (
-                <li key={JSON.stringify([provider, tool])}>
-                    {provider && <div>{provider}</div>}
-                    {tool && <small>{tool}</small>}
+            {sources.map(({ provider, methods }) => (
+                <li key={provider}>
+                    <div>{provider}</div>
                     {methods.length > 0 && (
                         <div className="source-methods">
                             {methods.map((method) => (
@@ -188,8 +189,7 @@ function ObservationRow({
             }}
         >
             <summary>
-                {item.producer} · batch {item.batchId}, line {item.line} ·{' '}
-                <Time value={item.importedAt} />
+                Batch {item.batchId}, line {item.line} · <Time value={item.importedAt} />
                 {item.conflictCount ? ` · ${item.conflictCount} conflicts` : ''}
             </summary>
             {error && <p role="alert">{error}</p>}
@@ -280,10 +280,6 @@ function EntryDetail({ id, linked = false }: { id: number; linked?: boolean }) {
                 <div>
                     <dt>Providers</dt>
                     <dd>{detail.providers.join(', ') || '—'}</dd>
-                </div>
-                <div>
-                    <dt>Producers</dt>
-                    <dd>{detail.producers.join(', ')}</dd>
                 </div>
                 {detail.originalValue !== detail.value && (
                     <div>

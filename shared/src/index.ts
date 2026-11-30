@@ -4,12 +4,10 @@ export interface JsonObject {
 }
 
 export type Kind = 'hostname' | 'wildcard' | 'url'
-export type Producer = 'subdominer' | 'urleech' | 'probator' | 'merged' | 'unknown'
 export type Segment = { key: string } | { each: true }
 
 export interface EntrySource {
-    provider: string | null
-    tool: Producer | null
+    provider: string
     methods: string[]
 }
 
@@ -24,7 +22,6 @@ export interface Entry {
     lastSeenAt: string
     sources: EntrySource[]
     providers: string[]
-    producers: Producer[]
     parameters: [string, string][]
     probe: JsonObject | null
     probeSource: 'direct' | 'inherited' | 'none'

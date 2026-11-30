@@ -2,10 +2,11 @@ import type { JsonObject } from '@reconnect/shared'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import type { Options } from '../src/config.js'
-import { openDatabase } from '../src/database/connection.js'
+import { applicationId, openDatabase, validateDatabase } from '../src/database/connection.js'
 import { parseRecord } from '../src/records.js'
 import { project } from '../src/projection.js'
 import { discoverFields, projectFields } from '../src/fields.js'
@@ -247,7 +248,7 @@ describe('SQLite and HTTP integration', () => {
         }
     )
 
-    it('groups recorded methods by source and tool and preserves evidence in JSONL', async () => {
+    it('groups recorded methods by evidence source and preserves evidence in JSONL', async () => {
         const url = 'https://api.example.org/capture'
         const observed_at = '2026-01-01T00:00:00Z'
         const postEvidence = { source: 'mitmproxy', observed_at, method: 'POST' }
@@ -264,8 +265,8 @@ describe('SQLite and HTTP integration', () => {
         expect(list.statusCode, list.body).toBe(200)
         const { id, sources } = list.json().items[0]
         expect(sources).toEqual([
-            { provider: 'mitmproxy', tool: null, methods: ['PATCH', 'POST'] },
-            { provider: 'wayback', tool: 'urleech', methods: [] }
+            { provider: 'mitmproxy', methods: ['PATCH', 'POST'] },
+            { provider: 'wayback', methods: [] }
         ])
         const history = await get(`/api/entries/${id}/observations`)
         const observations: { id: number }[] = history.json().items
@@ -433,6 +434,77 @@ describe('SQLite and HTTP integration', () => {
         } finally {
             other.db.close()
         }
+    })
+
+    it('upgrades a v1 database while retaining observation IDs, raw lines and probe links', () => {
+        const path = join(directory, 'legacy.sqlite')
+        const raw = fixture('probator').toString().trim().split('\n')[0] ?? ''
+        const legacy = new DatabaseSync(path)
+        try {
+            legacy.exec(
+                readFileSync(new URL('../src/database/migrations/001.sql', import.meta.url), 'utf8')
+            )
+            legacy.exec(`
+                PRAGMA application_id = ${applicationId};
+                PRAGMA user_version = 1;
+            `)
+            legacy
+                .prepare("INSERT INTO application_metadata VALUES (1, 'reconnect', 1, ?)")
+                .run(now)
+            legacy
+                .prepare("INSERT INTO targets VALUES (1, 'example.org', ?, ?, ?)")
+                .run(now, now, now)
+            legacy
+                .prepare(
+                    "INSERT INTO ingestion_batches VALUES (1, 'probe.jsonl', 1, 'hash', ?, '{}')"
+                )
+                .run(now)
+            legacy
+                .prepare(
+                    `
+                INSERT INTO entries VALUES (
+                    1, 1, 'example.org', 'hostname', 'api.example.org', 'api.example.org',
+                    'api.example.org', NULL, 0, ?, ?, ?, ?, NULL
+                )
+            `
+                )
+                .run(now, now, now, raw)
+            legacy
+                .prepare(
+                    "INSERT INTO observations VALUES (7, 1, 1, 1, 'probator', ?, ?, 'hash', '[]')"
+                )
+                .run(now, raw)
+            legacy.exec('UPDATE entries SET probe_observation_id = 7')
+        } finally {
+            legacy.close()
+        }
+
+        expect(validateDatabase(path)).toBe(path)
+        const upgraded = openDatabase(path, false, () => now)
+        try {
+            expect(upgraded.db.prepare('PRAGMA user_version').get()).toMatchObject({
+                user_version: 2
+            })
+            expect(upgraded.db.prepare('SELECT * FROM observations').get()).toEqual({
+                id: 7,
+                entry_id: 1,
+                batch_id: 1,
+                line_number: 1,
+                imported_at: now,
+                raw,
+                fingerprint: 'hash',
+                conflicts: '[]'
+            })
+            expect(
+                upgraded.db.prepare('SELECT probe_observation_id FROM entries').get()
+            ).toMatchObject({
+                probe_observation_id: 7
+            })
+            expect(upgraded.db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+        } finally {
+            upgraded.db.close()
+        }
+        expect(validateDatabase(path)).toBe(path)
     })
 
     it('validates existing databases read-only and only activates a staged database on restart', async () => {

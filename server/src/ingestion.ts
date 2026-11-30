@@ -91,7 +91,10 @@ export function ingest(
       probe_observation_id = coalesce(?, probe_observation_id)
     WHERE id = ?
   `)
-    const observation = db.prepare('INSERT INTO observations VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)')
+    const observation = db.prepare(`
+    INSERT INTO observations (entry_id, batch_id, line_number, imported_at, raw, fingerprint, conflicts)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `)
     const source = db.prepare('INSERT OR IGNORE INTO entry_sources VALUES (?, ?)')
     const parameter = db.prepare('INSERT INTO entry_query_params VALUES (?, ?, ?, ?)')
 
@@ -173,7 +176,6 @@ export function ingest(
                 entryId,
                 id,
                 line.number,
-                input.producer,
                 time,
                 raw,
                 createHash('sha256').update(raw).digest('hex'),
