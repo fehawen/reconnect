@@ -35,6 +35,31 @@ export interface Entry {
     hostEntryId: number | null
 }
 
+export interface NoteSnippet {
+    title: string
+    data: string
+}
+
+export interface NoteContent {
+    title: string
+    body: string
+    snippets: NoteSnippet[]
+}
+
+export interface NoteSummary {
+    id: number
+    title: string
+    createdAt: string
+    updatedAt: string
+}
+
+export interface NoteListItem extends NoteSummary {
+    hasReport: boolean
+    snippetTitles: string[]
+}
+
+export type TargetNote = NoteSummary & NoteContent
+
 export interface Target {
     id: number
     rootDomain: string

@@ -389,6 +389,64 @@ describe('SQLite and HTTP integration', () => {
         expect(invalid.statusCode, invalid.body).toBe(400)
     })
 
+    it('stores and edits large target notes separately from inventory', async () => {
+        const second = { ...identity, domain: 'example.net', url: 'api.example.net' }
+        const records = [identity, second].map((record) => JSON.stringify(record)).join('\n')
+        expect((await upload(Buffer.from(records))).json().accepted).toBe(2)
+        const note = {
+            title: 'Findings',
+            body: 'Plain text with <b>markup</b> and whitespace.\n'.repeat(16_000),
+            snippets: [
+                { title: 'First request', data: 'GET /example HTTP/1.1\r\n\r\n' },
+                { title: 'Notes', data: '  two leading spaces\n' }
+            ]
+        }
+        const created = await post('/api/targets/1/notes', note)
+        expect(created.statusCode, created.body.slice(0, 100)).toBe(201)
+        const { id } = created.json()
+        const route = `/api/targets/1/notes/${id}`
+        expect(created.json()).toMatchObject(note)
+        expect((await get('/api/targets/1/notes')).json()).toEqual({
+            items: [
+                {
+                    id,
+                    title: note.title,
+                    createdAt: now,
+                    updatedAt: now,
+                    hasReport: true,
+                    snippetTitles: ['First request', 'Notes']
+                }
+            ],
+            total: 1
+        })
+        expect((await get('/api/targets/2/notes')).json()).toEqual({ items: [], total: 0 })
+        expect((await get(`/api/targets/2/notes/${id}`)).statusCode).toBe(404)
+        expect((await post(`/api/targets/2/notes/${id}`, note)).statusCode).toBe(404)
+        expect(
+            (await post(route, { ...note, snippets: [{ title: 'Invalid', data: 1 }] })).statusCode
+        ).toBe(400)
+        expect((await get(route)).json()).toMatchObject(note)
+
+        currentTime = '2026-11-27T15:00:00.000Z'
+        const edited = {
+            title: 'Updated findings',
+            body: 'Revised report',
+            snippets: [{ title: 'Revised snippet', data: '<script>plain text</script>' }]
+        }
+        expect((await post(route, edited)).json()).toMatchObject({
+            ...edited,
+            id,
+            createdAt: now,
+            updatedAt: currentTime
+        })
+        await app.close()
+        app = createApp(options)
+        expect((await get(route)).json()).toMatchObject(edited)
+
+        const exported = await post('/api/targets/1/export', {})
+        expect(JSON.parse(exported.body)).toEqual(identity)
+    })
+
     it('shares filters across listing, field discovery and export and rejects stale revisions', async () => {
         expect((await upload(fixture('mixed'))).statusCode).toBe(200)
         const filters = {
@@ -585,7 +643,7 @@ describe('SQLite and HTTP integration', () => {
         const upgraded = openDatabase(path, false, () => now)
         try {
             expect(upgraded.db.prepare('PRAGMA user_version').get()).toMatchObject({
-                user_version: 2
+                user_version: 3
             })
             expect(upgraded.db.prepare('SELECT * FROM observations').get()).toEqual({
                 id: 7,

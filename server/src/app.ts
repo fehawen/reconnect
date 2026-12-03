@@ -12,6 +12,7 @@ import { inTransaction, isDatabaseBusy, prepareRows, schemaVersion } from './dat
 import { parseRedaction } from './redaction.js'
 import { discoverFields, parsePaths, projectFields } from './fields.js'
 import { ingest } from './ingestion.js'
+import { createNote, getNote, listNotes, noteBodyLimit, parseNote, updateNote } from './notes.js'
 import { Problem } from './problems.js'
 import {
     entryDetail,
@@ -227,6 +228,39 @@ export function createApp(options: Options, assets?: string) {
             counts: { hostname, wildcard, url }
         }))
     })
+    app.get<{ Params: { id: string } }>('/api/targets/:id/notes', async (request) => {
+        const id = positiveInt(request.params.id)
+        target(id)
+        const { pageSize, offset } = paging(object(request.query))
+        return listNotes(db, id, pageSize, offset)
+    })
+    app.post<{ Params: { id: string } }>(
+        '/api/targets/:id/notes',
+        { bodyLimit: noteBodyLimit },
+        async (request, reply) => {
+            const id = positiveInt(request.params.id)
+            target(id)
+            const note = createNote(db, id, parseNote(request.body), options.now())
+            return reply.code(201).send(note)
+        }
+    )
+    app.get<{ Params: { id: string; noteId: string } }>(
+        '/api/targets/:id/notes/:noteId',
+        async (request) =>
+            getNote(db, positiveInt(request.params.id), positiveInt(request.params.noteId))
+    )
+    app.post<{ Params: { id: string; noteId: string } }>(
+        '/api/targets/:id/notes/:noteId',
+        { bodyLimit: noteBodyLimit },
+        async (request) =>
+            updateNote(
+                db,
+                positiveInt(request.params.id),
+                positiveInt(request.params.noteId),
+                parseNote(request.body),
+                options.now()
+            )
+    )
     app.get<{ Params: { id: string } }>('/api/targets/:id/filter-options', async (request) => {
         const id = positiveInt(request.params.id)
         target(id)

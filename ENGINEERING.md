@@ -497,13 +497,20 @@ implementation provided invariants are retained:
 
 | Table                  | Required fields and purpose                                                                                                                                                                                                               |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `application_metadata` | singleton identity `reconnect`, DB schema version (current 2), creation time; distinct from source `schema_version`                                                                                                                       |
+| `application_metadata` | singleton identity `reconnect`, DB schema version (current 3), creation time; distinct from source `schema_version`                                                                                                                       |
 | `targets`              | integer ID, unique `root_domain`, `created_at`, `updated_at`, `last_seen_at`                                                                                                                                                              |
 | `entries`              | ID, target FK, `scope_domain`, `kind`, `normalized_value`, `hostname`, `original_value` (first), `created_at`, `updated_at`, `last_seen_at`, `merged_data_json`, nullable current probe payload/observation reference, `has_query_params` |
 | `ingestion_batches`    | ID, sanitized original basename, bytes, SHA-256, import time, nonblank line count, accepted/new/enriched/unchanged/rejected counts, limited structured errors                                                                             |
 | `observations`         | ID, entry FK, batch FK, physical line number, import time, exact UTF-8 JSON line text, content fingerprint, optional conflict metadata; unique `(batch_id, line_number)`                                                                  |
 | `entry_sources`        | entry FK, provider identifier, unique pair; derived from unioned evidence; index provider-to-entry                                                                                                                                        |
 | `entry_query_params`   | entry FK, ordinal, decoded name, decoded value; unique `(entry_id, ordinal)`                                                                                                                                                              |
+
+Target notes use a separate `target_notes` table with a target foreign key,
+title, plain-text body, ordered JSON list of titled snippets, and timestamps.
+The Notes view lists note metadata and loads full text on demand. Create and
+edit requests accept up to 16 MiB of JSON. Render report and snippet content as
+plain text and use code blocks for snippets. Notes stay outside the inventory
+projection and JSONL export.
 
 Use additional extracted/indexed columns for current DNS/HTTP/HTTPS state,
 status, TLS, duration or redirect count where needed by queries; avoid
@@ -823,6 +830,10 @@ stack traces, local secrets or raw input contents in error responses.
 | POST `/api/import`                                 | single multipart file, validated import and batch report                               |
 | GET `/api/imports`                                 | paginated import history, optional target association                                  |
 | GET `/api/imports/:id`                             | batch summary and limited line errors                                                  |
+| GET `/api/targets/:id/notes`                       | paginated note metadata                                                                |
+| POST `/api/targets/:id/notes`                      | create a note for the target                                                           |
+| GET `/api/targets/:id/notes/:noteId`               | load a note belonging to the target                                                    |
+| POST `/api/targets/:id/notes/:noteId`              | edit all fields of a note belonging to the target                                      |
 | GET `/api/targets/:id/filter-options`              | available scopes, providers, statuses and redirect availability                        |
 | GET `/api/targets/:id/entries`                     | validated filters, sort, page, pageSize, summaries, total, revision                    |
 | GET `/api/entries/:id`                             | merged JSON, metadata, conflict summary, effective probe provenance and host link      |

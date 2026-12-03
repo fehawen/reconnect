@@ -70,7 +70,8 @@ h3 {
 }
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
     color: inherit;
     background: var(--surface);
@@ -453,4 +454,67 @@ label.checkbox {
 .redaction-rule label {
     display: grid;
     gap: 0.25rem;
+}
+
+.target-views {
+    margin-block: 0.75rem;
+}
+.target-views [aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+.target-notes > p {
+    margin-inline: 0.9rem;
+}
+.target-notes h2 {
+    margin: 0;
+}
+.target-notes table {
+    min-width: 42rem;
+}
+.target-notes thead th:first-child {
+    width: 22%;
+}
+.target-notes thead th:nth-child(2),
+.target-notes thead th:nth-child(3) {
+    width: 31%;
+}
+.target-notes thead th:last-child {
+    width: 16%;
+}
+.target-notes td .note-report {
+    margin: 0.4rem 0 0;
+}
+.target-notes th button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+.note-form fieldset {
+    min-inline-size: 0;
+}
+.note-form > fieldset {
+    border: 0;
+    padding: 0;
+}
+.note-form textarea {
+    resize: vertical;
+}
+.note-snippet {
+    margin: 0 0 0.8rem;
+}
+.note-snippet textarea,
+.note-content code {
+    font-family: ui-monospace, monospace;
+}
+.note-report {
+    margin-block: 1rem;
+    white-space: pre-wrap;
+}
+.note-content pre {
+    overflow: auto;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.75rem;
 }

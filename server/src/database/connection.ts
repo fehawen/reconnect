@@ -12,21 +12,21 @@ import { dirname } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 
-export const schemaVersion = 2
+const migrations = ['001.sql', '002.sql', '003.sql'].map((file) =>
+    readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8')
+)
+export const schemaVersion = migrations.length
 export const applicationId = 0x5245434e
-const initialSchema = readFileSync(new URL('./migrations/001.sql', import.meta.url), 'utf8')
-const removeProducer = readFileSync(new URL('./migrations/002.sql', import.meta.url), 'utf8')
 
 const expectedSchemas = (() => {
     const db = new DatabaseSync(':memory:')
     try {
-        db.exec(initialSchema)
-        const v1 = getSchema(db)
-        db.exec(removeProducer)
-        return new Map([
-            [1, v1],
-            [schemaVersion, getSchema(db)]
-        ])
+        return new Map(
+            migrations.map((migration, index) => {
+                db.exec(migration)
+                return [index + 1, getSchema(db)]
+            })
+        )
     } finally {
         db.close()
     }
@@ -105,19 +105,20 @@ export function openDatabase(
         if (created) {
             const connection = db
             inTransaction(connection, () => {
-                connection.exec(initialSchema)
+                for (const migration of migrations) connection.exec(migration)
                 connection.exec(`PRAGMA application_id = ${applicationId}`)
                 connection
                     .prepare("INSERT INTO application_metadata VALUES (1, 'reconnect', ?, ?)")
-                    .run(1, now())
-                connection.exec(removeProducer)
+                    .run(schemaVersion, now())
             })
-        } else if (databaseVersion(db) === 1) {
+        } else if (databaseVersion(db) < schemaVersion) {
             const connection = db
             inTransaction(
                 connection,
                 () => {
-                    if (databaseVersion(connection) === 1) connection.exec(removeProducer)
+                    for (const migration of migrations.slice(databaseVersion(connection))) {
+                        connection.exec(migration)
+                    }
                 },
                 'IMMEDIATE'
             )

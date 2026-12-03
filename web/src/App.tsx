@@ -14,6 +14,7 @@ import type { Theme } from './Dialogs'
 import { Filters } from './Filters'
 import type { FilterOptions } from './Filters'
 import { Inventory } from './Inventory'
+import { Notes } from './Notes'
 
 const defaultSort: Sort = { key: 'updatedAt', direction: 'desc' }
 const sortLabels: Record<Sort['key'], string> = {
@@ -49,6 +50,7 @@ export function App() {
     const [loading, setLoading] = useState(true)
     const [refresh, setRefresh] = useState(0)
     const [importing, setImporting] = useState(false)
+    const [view, setView] = useState<'inventory' | 'notes'>('inventory')
     const [dialog, setDialog] = useState<'import' | 'export' | 'settings'>()
     const target = targets.find(({ id }) => id === targetId)
 
@@ -106,7 +108,7 @@ export function App() {
     }, [targetId, refresh])
 
     useEffect(() => {
-        if (targetId === undefined || importing) return
+        if (targetId === undefined || importing || view !== 'inventory') return
         const abort = new AbortController()
         const timer = setTimeout(() => {
             setLoading(true)
@@ -135,7 +137,7 @@ export function App() {
             clearTimeout(timer)
             abort.abort()
         }
-    }, [targetId, filters, sort, page, pageSize, refresh, importing])
+    }, [targetId, filters, sort, page, pageSize, refresh, importing, view])
 
     function selectTarget(id: number) {
         if (config) localStorage.setItem(`reconnect:target:${config.activeDbPath}`, String(id))
@@ -227,6 +229,27 @@ export function App() {
                                 {target.counts.url.toLocaleString()} URLs
                             </p>
                         </section>
+                        <nav className="target-views" aria-label="Target views">
+                            <button
+                                type="button"
+                                aria-pressed={view === 'inventory'}
+                                onClick={() => setView('inventory')}
+                            >
+                                Inventory
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={view === 'notes'}
+                                onClick={() => setView('notes')}
+                            >
+                                Notes
+                            </button>
+                        </nav>
+                    </>
+                )}
+                {target && view === 'notes' && <Notes key={target.id} targetId={target.id} />}
+                {target && view === 'inventory' && (
+                    <>
                         <Filters
                             value={filters}
                             options={options}
